@@ -1,0 +1,49 @@
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).end();
+
+  const { serviceName } = req.body;
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': process.env.ANTHROPIC_API_KEY,
+      'anthropic-version': '2023-06-01',
+      'anthropic-beta': 'web-search-2025-03-05'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 1000,
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+      messages: [{ role: 'user', content: buildPrompt(serviceName) }]
+    })
+  });
+
+  const data = await response.json();
+  res.status(200).json(data);
+}
+
+function buildPrompt(serviceName) {
+  return `あなたは「${serviceName}」の利用規約を分析する専門家です。
+ウェブ検索を使って最新の利用規約を取得し、以下のJSON形式のみで返答してください。
+
+{
+  "serviceName": "正式なサービス名",
+  "serviceIcon": "頭文字1〜2文字",
+  "serviceDescription": "一言説明（20文字以内）",
+  "tosUrl": "利用規約のURL",
+  "overallScore": "A〜F",
+  "privacyScore": "A〜F",
+  "rightsScore": "A〜F",
+  "sections": [
+    {
+      "title": "セクション名",
+      "type": "green/amber/red/blue",
+      "summary": "要約（2〜4文）",
+      "points": ["ポイント1", "ポイント2", "ポイント3"]
+    }
+  ]
+}
+
+5〜7セクション作成してください。`;
+}
